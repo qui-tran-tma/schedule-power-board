@@ -11,6 +11,7 @@
 #include "power_board.pb.h"
 #include "relay.h"
 #include "scheduler.h"
+#include "scroll.h"
 
 namespace protocol {
 namespace {
@@ -20,7 +21,8 @@ static_assert(powerboard_Request_size <= kMaxFrame, "Request can outgrow kMaxFra
 static_assert(config::kRelayCount <= 3, "Status.relays max_count is 3 in power_board.options");
 static_assert(config::kProfile == powerboard_Profile_PROFILE_POWER_BOARD ||
                   config::kProfile == powerboard_Profile_PROFILE_BUTTON_TESTER ||
-                  config::kProfile == powerboard_Profile_PROFILE_SCHEDULED_BUTTON,
+                  config::kProfile == powerboard_Profile_PROFILE_SCHEDULED_BUTTON ||
+                  config::kProfile == powerboard_Profile_PROFILE_SCROLL_SERVO,
               "config.h profile ids must match powerboard.Profile");
 
 void fillStatus(powerboard_Status& s) {
@@ -39,6 +41,13 @@ void fillStatus(powerboard_Status& s) {
   s.unix_s = clock_sync::unixNow();
   s.schedule_mask = scheduler::usedMask();
   s.utc_offset_min = clock_sync::utcOffsetMin();
+  if (scroll::supported()) {
+    const scroll::State st = scroll::state();
+    s.has_scroll = true;
+    s.scroll.position_mm = st.positionMm;
+    s.scroll.target_mm = st.targetMm;
+    s.scroll.moving = st.moving;
+  }
 }
 
 void fillInfo(powerboard_DeviceInfo& info) {
@@ -52,6 +61,10 @@ void fillInfo(powerboard_DeviceInfo& info) {
     info.awake_window_ms = config::kAdvWindowMs;
     info.idle_disconnect_s = config::kIdleDisconnectS;
   }
+  if (scroll::supported()) {
+    info.scroll_min_mm = scroll::minMm();
+    info.scroll_max_mm = scroll::maxMm();
+  }
 }
 
 powerboard_ErrorCode toError(button::Result r) {
@@ -64,6 +77,20 @@ powerboard_ErrorCode toError(button::Result r) {
     case button::Result::kBadArgs:
       return powerboard_ErrorCode_ERROR_BAD_ARGS;
     case button::Result::kBusy:
+      return powerboard_ErrorCode_ERROR_BUSY;
+  }
+  return powerboard_ErrorCode_ERROR_UNKNOWN_REQUEST;
+}
+
+powerboard_ErrorCode toError(scroll::Result r) {
+  switch (r) {
+    case scroll::Result::kOk:
+      return powerboard_ErrorCode_ERROR_NONE;
+    case scroll::Result::kUnsupported:
+      return powerboard_ErrorCode_ERROR_UNSUPPORTED;
+    case scroll::Result::kBadArgs:
+      return powerboard_ErrorCode_ERROR_BAD_ARGS;
+    case scroll::Result::kBusy:
       return powerboard_ErrorCode_ERROR_BUSY;
   }
   return powerboard_ErrorCode_ERROR_UNKNOWN_REQUEST;
@@ -194,6 +221,22 @@ void dispatch(const powerboard_Request& req, powerboard_Response& resp) {
       }
       break;
     }
+
+    case powerboard_Request_move_scroll_tag:
+      resp.error = toError(scroll::moveBy(req.payload.move_scroll.delta_mm));
+      break;
+
+    case powerboard_Request_scroll_to_tag:
+      resp.error = toError(scroll::moveTo(req.payload.scroll_to.position_mm));
+      break;
+
+    case powerboard_Request_stop_scroll_tag:
+      resp.error = toError(scroll::stop());
+      break;
+
+    case powerboard_Request_zero_scroll_tag:
+      resp.error = toError(scroll::zero(req.payload.zero_scroll.position_mm));
+      break;
 
     default:
       resp.error = powerboard_ErrorCode_ERROR_UNKNOWN_REQUEST;

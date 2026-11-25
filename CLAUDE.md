@@ -8,6 +8,7 @@ Firmware for ESP32-C3 Super Mini home devices. Workspace overview + app contract
 | `c3_supermini` (default) | `PROFILE_POWER_BOARD`: 3 relays + schedules |
 | `c3_button_tester` | `PROFILE_BUTTON_TESTER`: servo button, manual presses |
 | `c3_rice_button` | `PROFILE_SCHEDULED_BUTTON`: servo button + press schedules |
+| `c3_scroll_servo` | `PROFILE_SCROLL_SERVO`: SG996R 360° servo string spool, calibration flags in env |
 | `c3_toggle_test` | Bench: flip CH1 every 5 s |
 | `c3_all_test` | Bench: walk CH1..CH3, 2 s each |
 | `c3_servo` | Standalone SG90 button pusher (`src/servo/`), serial commands |
@@ -27,6 +28,7 @@ pio test -e <env>               # unit tests (test/ empty for now)
 - `src/relay.*` — relay driver. Polarity via `RELAY_ACTIVE_HIGH` (0 = active-LOW module). Loads COM→NC: power on = coil off.
 - `src/protocol.*` — transport-agnostic nanopb decode → act → encode. `kMaxFrame = 128`.
 - `src/button.*` — servo button pushers, non-blocking `tick()` from `loop()`. Mutex: `press/stop` run on NimBLE task. Hold/gap exclude ~125 ms servo travel. Tune via `BUTTON_HOME_MM`, `BUTTON_DEPTH_MM`, `SPEED_MM_PER_S`.
+- `src/scroll.*` — continuous servo spool (scroll profile only, else `kUnsupported`). Dead-reckoned mm, NVS `scroll`/`pos_mm` saved from `tick()` (not BLE task). Mutex vs BLE task. Tune `SCROLL_STOP_US`, `SCROLL_CW/CCW_US`, `SCROLL_CW/CCW_MM_PER_S`, `SCROLL_MIN/MAX_MM`. Idle = no PWM pulses. Servo 5 V via `SCROLL_POWER_PIN` on while BLE connected (`keepPowered()` from `loop()`) or moving, else off (GPIO1, `-1` = none, `SCROLL_POWER_SETTLE_MS` before travel counts). Battery mode like button profiles; `prepareSleep()` latches signal LOW + power off.
 - `src/clock_sync.*` — wall clock from app `SetTime`; UTC offset in NVS (`clock` ns).
 - `src/scheduler.*` — schedule slots in NVS (`sched` ns, key `v1`: raw struct blob, bump key if `Slot` layout changes). `tick()` from `loop()`, mutex vs BLE task.
 - `src/power.*` — battery mode: deep sleep / timer wake / adv window. RTC_DATA_ATTR state (relay states, clock-set flag, last-fired minutes) + `gpio_hold_en` on outputs. `setup()` reruns every wake. Tune via `SLEEP_INTERVAL_S`, `ADV_WINDOW_MS`, `IDLE_DISCONNECT_S`, `SCHEDULE_LEAD_S` in `config.h`.

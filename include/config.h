@@ -8,6 +8,7 @@
 #define PROFILE_POWER_BOARD 1       // 3 relays + relay schedules
 #define PROFILE_BUTTON_TESTER 2     // 1 servo button, manual press tests
 #define PROFILE_SCHEDULED_BUTTON 3  // 1 servo button + press schedules
+#define PROFILE_SCROLL_SERVO 4      // 1 continuous servo winding a string spool
 
 #ifndef DEVICE_PROFILE
 #define DEVICE_PROFILE PROFILE_POWER_BOARD
@@ -36,13 +37,18 @@ constexpr size_t kRelayCount = 0;
 constexpr size_t kButtonCount = 1;
 constexpr size_t kMaxSchedules = 8;
 constexpr const char* kDefaultName = "RiceButton";
+#elif DEVICE_PROFILE == PROFILE_SCROLL_SERVO
+constexpr size_t kRelayCount = 0;
+constexpr size_t kButtonCount = 0;
+constexpr size_t kMaxSchedules = 0;
+constexpr const char* kDefaultName = "ScrollServo";
 #else
 #error "Unknown DEVICE_PROFILE"
 #endif
 
 // ---- Battery mode (deep sleep between short advertising windows) ----
-// Default: on for servo button devices (battery), off for the relay board (mains, coils
-// draw ~70 mA each so battery is not viable anyway). Override with -DLOW_POWER=0/1.
+// Default: on for servo devices (battery), off for the relay board (mains, coils draw
+// ~70 mA each so battery is not viable anyway). Override with -DLOW_POWER=0/1.
 #ifndef LOW_POWER
 #define LOW_POWER (DEVICE_PROFILE != PROFILE_POWER_BOARD)
 #endif

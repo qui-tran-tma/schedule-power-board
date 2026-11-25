@@ -11,6 +11,7 @@
 #include "pins.h"
 #include "relay.h"
 #include "scheduler.h"
+#include "scroll.h"
 
 namespace power {
 namespace {
@@ -24,6 +25,7 @@ void deepSleep(uint64_t seconds) {
 
   relay::prepareSleep();
   button::prepareSleep();
+  scroll::prepareSleep();
   digitalWrite(pins::kStatusLed, HIGH);  // LED off, latched
   gpio_hold_en(static_cast<gpio_num_t>(pins::kStatusLed));
   gpio_deep_sleep_hold_en();

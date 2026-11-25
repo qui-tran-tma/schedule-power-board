@@ -21,6 +21,10 @@ enum Profile {
   PROFILE_BUTTON_TESTER = 2;
   // 1 servo button. Schedules a press at a time of day (e.g. rice cooker start).
   PROFILE_SCHEDULED_BUTTON = 3;
+  // 1 SG996R 360 deg continuous servo winding a string spool. Move by / to a length in mm
+  // (app shows cm). No position sensor: board dead-reckons from run time, so it drifts;
+  // re-zero with ZeroScroll. Battery: deep-sleeps while disconnected (see DeviceInfo).
+  PROFILE_SCROLL_SERVO = 4;
 }
 
 message GetInfo {}
@@ -39,6 +43,9 @@ message DeviceInfo {
   // Board drops a connection with no request for this long, so a forgotten app
   // cannot hold it awake. 0 = never. App should disconnect when the user leaves the device.
   uint32 idle_disconnect_s = 8;
+  // Scroll servo travel limits (PROFILE_SCROLL_SERVO only). Targets outside are ERROR_BAD_ARGS.
+  sint32 scroll_min_mm = 9;
+  sint32 scroll_max_mm = 10;
 }
 
 // ---------------------------------------------------------------- relays
@@ -85,6 +92,37 @@ message PressButton {
 // Abort a running press and release the button.
 message StopButton {
   uint32 button_id = 1;
+}
+
+// ---------------------------------------------------------------- scroll servo
+
+// String length is in mm, positive = clockwise (seen from the horn side), negative = reverse.
+// Moves are accepted immediately; a new move replaces a running one. The board notifies a
+// seq=0 Response with Status when the move ends.
+
+// Scroll by a relative distance from the current position.
+message MoveScroll {
+  sint32 delta_mm = 1;  // != 0
+}
+
+// Scroll to an absolute position, scroll_min_mm..scroll_max_mm.
+message ScrollTo {
+  sint32 position_mm = 1;
+}
+
+// Stop now. Position stays where the servo stopped.
+message StopScroll {}
+
+// Declare the current (stopped) position, e.g. 0 after winding to the physical start.
+// Fixes dead-reckoning drift. ERROR_BUSY while moving.
+message ZeroScroll {
+  sint32 position_mm = 1;
+}
+
+message ScrollState {
+  sint32 position_mm = 1;  // dead-reckoned, persisted when a move ends
+  sint32 target_mm = 2;    // == position_mm when idle
+  bool moving = 3;
 }
 
 // ---------------------------------------------------------------- time + schedules
@@ -146,6 +184,10 @@ message Request {
     SetSchedule set_schedule = 8;
     DeleteSchedule delete_schedule = 9;
     GetSchedule get_schedule = 10;
+    MoveScroll move_scroll = 11;
+    ScrollTo scroll_to = 12;
+    StopScroll stop_scroll = 13;
+    ZeroScroll zero_scroll = 14;
   }
 }
 
@@ -161,6 +203,7 @@ message Status {
   uint64 unix_s = 4;          // board UTC clock, 0 = not set (send SetTime)
   uint32 schedule_mask = 5;   // bit (id - 1) set = slot in use
   sint32 utc_offset_min = 6;
+  ScrollState scroll = 7;  // PROFILE_SCROLL_SERVO only
 }
 
 enum ErrorCode {
@@ -170,7 +213,7 @@ enum ErrorCode {
   ERROR_UNKNOWN_REQUEST = 3;
   ERROR_BAD_BUTTON = 4;    // no such button_id
   ERROR_BAD_ARGS = 5;      // field out of range
-  ERROR_BUSY = 6;          // button already pressing; send StopButton first
+  ERROR_BUSY = 6;          // button pressing / scroll moving; stop it first
   ERROR_UNSUPPORTED = 7;   // request not available on this profile
   ERROR_BAD_SCHEDULE = 8;  // bad slot id, empty slot, or action wrong for profile
   ERROR_STORAGE = 9;       // flash write failed

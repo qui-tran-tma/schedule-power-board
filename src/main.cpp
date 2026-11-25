@@ -9,11 +9,13 @@
 #include "power.h"
 #include "relay.h"
 #include "scheduler.h"
+#include "scroll.h"
 
 void setup() {
   // Relays first: get coils into a known (de-energised) state before anything else.
   relay::begin();
   button::begin();  // servos to released position
+  scroll::begin();  // scroll servo stopped, position from NVS
 
   Serial.begin(115200);
   if (!power::wokeFromSleep()) delay(200);  // give USB CDC a moment; skip on timer wakes
@@ -54,10 +56,12 @@ void loop() {
   }
 #endif
 
-  console::tick();
-
+  // Serial relay console; changes are pushed to a connected app.
+  bool changed = console::tick();
   // Button pushers: drive servos, tell the app when a press sequence ends.
-  bool changed = button::tick();
+  changed |= button::tick();
+  // Scroll servo: stop at target, tell the app when a move ends.
+  changed |= scroll::tick();
   // Schedules: fire due entries (needs the app to have set the clock since boot).
   changed |= scheduler::tick();
   if (changed) ble_service::notifyStatus();
@@ -68,6 +72,7 @@ void loop() {
   static bool led = false;
   const uint32_t now = millis();
   const bool connected = ble_service::isConnected();
+  scroll::keepPowered(connected);  // servo powered for the whole app session
   if (connected) {
     digitalWrite(pins::kStatusLed, LOW);
   } else if (config::kLowPower) {
@@ -81,7 +86,7 @@ void loop() {
   // Battery mode: deep sleep when nothing needs the board awake. Does not return if it sleeps.
   bool pressing = false;
   for (size_t id = 1; id <= button::count(); ++id) pressing |= button::isPressing(id);
-  power::tick(connected || pressing);
+  power::tick(connected || pressing || scroll::isMoving());
 
   delay(20);
 }

@@ -10,7 +10,7 @@ Layout (mm, +Z up, +X toward the rice cooker, ground z = 0):
     cannot tip or slide back; a small base only has to stand it up.
   - tower: a solid spine carries the rack channel at button height (rack centre z = 70), a V rail
     on the channel floor and a hold-down lip keep the rack straight; a box beside it holds the SG90
-    upright on its two ear screws, shaft up
+    upright on its two ear screws, shaft up; box open on its +Y side for setup
   - pinion (20 teeth, module 1.273, as button_pusher) turns flat, drives the rack along X:
     0.222 mm per servo degree, ~36 deg for 5 mm gap + 3 mm press. Its tips overhang the servo box
     edge by ~4 mm (uncovered, nothing in the way)
@@ -210,10 +210,11 @@ def stand_shape():
     body += box(CH_X0, CH_X1, back_y - 0.01, back_y + LIP_REACH, lip_top - LIP_T, lip_top)
     body += v_ridge_x(CH_FLOOR_Z - 0.01, VRAIL_H + 0.01, CH_X0, CH_X1)
 
-    # servo box: side walls, front wall, shelf with body cut-out + ear pilot holes
+    # servo box: two side walls + shelf with body cut-out + ear pilot holes; front (+Y) left open so
+    # the servo and its cable go in from the side
     shelf_top = EAR_Z0
     servo_box = box(bx0, bx1, SPINE_Y1 - 0.01, BOX_Y1, BASE_T - 0.01, shelf_top)
-    servo_box -= box(bx0 + BOX_WALL, bx1 - BOX_WALL, SPINE_Y1 - 1, BOX_Y1 - BOX_WALL, BASE_T, shelf_top - SHELF_T)
+    servo_box -= box(bx0 + BOX_WALL, bx1 - BOX_WALL, SPINE_Y1 - 1, BOX_Y1 + 1, BASE_T, shelf_top - SHELF_T)
     servo_box -= box(SG_BODY_CX - bp.SG_L / 2 - FIT, SG_BODY_CX + bp.SG_L / 2 + FIT,
                      SHAFT_Y - bp.SG_W / 2 - FIT, SHAFT_Y + bp.SG_W / 2 + FIT, BASE_T, shelf_top + 1)
     for s in (-1, 1):
