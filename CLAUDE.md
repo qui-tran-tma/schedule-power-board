@@ -24,8 +24,8 @@ pio test -e <env>               # unit tests (test/ empty for now)
 
 ## Layout
 - `include/config.h` — profile → relay/button/schedule counts, BLE name, `FW_VERSION`. Profile ids = `powerboard.Profile`.
-- `include/pins.h` — per-profile pin map (`std::array`, size 0 when absent). Relays GPIO1/3/4, servo GPIO0, LED GPIO8 active-LOW (strapping pin).
-- `src/relay.*` — relay driver. Polarity via `RELAY_ACTIVE_HIGH` (0 = active-LOW module). Loads COM→NC: power on = coil off.
+- `include/pins.h` — per-profile pin map (`std::array`, size 0 when absent). Relays CH1..3 = GPIO4/3/1 (sockets left to right), servo GPIO0, LED GPIO8 active-LOW (strapping pin).
+- `src/relay.*` — relay driver. Polarity via `RELAY_ACTIVE_HIGH` (1 = active-HIGH module, current board). Loads COM→NC: power on = coil off. States saved in NVS `relay`/`on` (bitmask, written on change from `relay::tick()` in `loop()`, never on the BLE task), restored on cold boot; deep-sleep wake uses RTC copy.
 - `src/protocol.*` — transport-agnostic nanopb decode → act → encode. `kMaxFrame = 128`.
 - `src/button.*` — servo button pushers, non-blocking `tick()` from `loop()`. Mutex: `press/stop` run on NimBLE task. Hold/gap exclude ~125 ms servo travel. Tune via `BUTTON_HOME_MM`, `BUTTON_DEPTH_MM`, `SPEED_MM_PER_S`.
 - `src/scroll.*` — continuous servo spool (scroll profile only, else `kUnsupported`). Dead-reckoned mm, NVS `scroll`/`pos_mm` saved from `tick()` (not BLE task). Mutex vs BLE task. Tune `SCROLL_STOP_US`, `SCROLL_CW/CCW_US`, `SCROLL_CW/CCW_MM_PER_S`, `SCROLL_MIN/MAX_MM`. Idle = no PWM pulses. Servo 5 V via `SCROLL_POWER_PIN` on while BLE connected (`keepPowered()` from `loop()`) or moving, else off (GPIO1, `-1` = none, `SCROLL_POWER_SETTLE_MS` before travel counts). Battery mode like button profiles; `prepareSleep()` latches signal LOW + power off.

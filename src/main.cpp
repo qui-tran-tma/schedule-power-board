@@ -64,6 +64,7 @@ void loop() {
   changed |= scroll::tick();
   // Schedules: fire due entries (needs the app to have set the clock since boot).
   changed |= scheduler::tick();
+  relay::tick();
   if (changed) ble_service::notifyStatus();
   ble_service::tick();
 

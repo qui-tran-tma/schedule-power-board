@@ -53,13 +53,14 @@ message DeviceInfo {
 // Relay channel. Numbering matches the relay module silkscreen.
 enum Channel {
   CHANNEL_UNSPECIFIED = 0;
-  CHANNEL_1 = 1;  // GPIO1
-  CHANNEL_2 = 2;  // GPIO3
-  CHANNEL_3 = 3;  // GPIO4
+  CHANNEL_1 = 1;  // GPIO4, left socket
+  CHANNEL_2 = 2;  // GPIO3, middle socket
+  CHANNEL_3 = 3;  // GPIO1, right socket
 }
 
 // Loads are wired COM -> NC.
-// power_on = true  : relay coil de-energised, COM-NC closed, load powered (boot default)
+// power_on = true  : relay coil de-energised, COM-NC closed, load powered
+// Board saves relay states in NVS and restores them on boot (first boot: all powered).
 // power_on = false : relay coil energised,    COM-NC open,   load cut
 message RelayState {
   Channel channel = 1;

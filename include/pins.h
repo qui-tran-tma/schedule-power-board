@@ -10,8 +10,9 @@
 namespace pins {
 
 // Relay inputs, index 0 = CH1. Loads wired COM -> NC.
+// Channels follow the strip's sockets left to right: CH1 = left (GPIO4), CH3 = right (GPIO1).
 #if DEVICE_PROFILE == PROFILE_POWER_BOARD
-constexpr std::array<uint8_t, config::kRelayCount> kRelays = {1, 3, 4};
+constexpr std::array<uint8_t, config::kRelayCount> kRelays = {4, 3, 1};
 #else
 constexpr std::array<uint8_t, config::kRelayCount> kRelays = {};
 #endif
