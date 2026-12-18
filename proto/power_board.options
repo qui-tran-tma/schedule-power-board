@@ -1,3 +1,7 @@
 powerboard.Status.relays max_count:3 fixed_count:false
 powerboard.Status.buttons max_count:4 fixed_count:false
 powerboard.DeviceInfo.fw_version max_size:16
+powerboard.Status.feeders max_count:2 fixed_count:false
+powerboard.SetWifi.ssid max_size:33
+powerboard.SetWifi.password max_size:65
+powerboard.DeviceInfo.wifi_ssid max_size:33

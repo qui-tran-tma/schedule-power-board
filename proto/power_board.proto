@@ -25,6 +25,10 @@ enum Profile {
   // (app shows cm). No position sensor: board dead-reckons from run time, so it drifts;
   // re-zero with ZeroScroll. Battery: deep-sleeps while disconnected (see DeviceInfo).
   PROFILE_SCROLL_SERVO = 4;
+  // Fish feeders: one SG996R 360 deg continuous servo per feeder turning a carousel of food
+  // dishes. One feed = carousel advances one dish (360 / feeder_cells deg), that dish drops
+  // into the tank. Feed now or on a schedule. Mains (USB), always on.
+  PROFILE_FISH_FEEDER = 5;
 }
 
 message GetInfo {}
@@ -46,6 +50,17 @@ message DeviceInfo {
   // Scroll servo travel limits (PROFILE_SCROLL_SERVO only). Targets outside are ERROR_BAD_ARGS.
   sint32 scroll_min_mm = 9;
   sint32 scroll_max_mm = 10;
+  // Lid lift v2 build (PROFILE_SCROLL_SERVO + handle servo): LiftLid / SetLidHandle work.
+  bool lid_lift = 11;
+  // PROFILE_FISH_FEEDER only. Valid feeder_id 1..feeder_count, all feeders alike.
+  uint32 feeder_count = 12;
+  // Dishes per carousel. One dish always sits over the drop hole, so a full load is
+  // feeder_cells - 1 feeds.
+  uint32 feeder_cells = 13;
+  // Board can set its clock from the internet (SetWifi works). Else ERROR_UNSUPPORTED.
+  bool wifi_time = 14;
+  // Saved network name, empty = none. The password is never sent back.
+  string wifi_ssid = 15;
 }
 
 // ---------------------------------------------------------------- relays
@@ -126,16 +141,111 @@ message ScrollState {
   bool moving = 3;
 }
 
+// ---------------------------------------------------------------- lid lift (v2)
+
+// Only when DeviceInfo.lid_lift, else ERROR_UNSUPPORTED. Servo 1 = scroll spool, servo 2 =
+// 360 deg continuous handle, run for a calibrated time per 90 deg swing. One cycle, each
+// step waits for the last:
+//   0. handle in first (always, full run: makes sure it is not left out), stop
+//   1. servo 1 rolls up pull_mm, stop       2. handle out (holds the lid), stop
+//   3. servo 1 releases release_mm, stop    4. handle in, lid drops
+//   5. the string position is declared 0 (like ZeroScroll 0, no movement)
+// Accepted immediately; seq=0 Status notify when it ends. StopScroll, MoveScroll or ScrollTo
+// during a cycle abort it: servo 1 stops, the handle stays where it is (may hold the lid).
+message LiftLid {
+  sint32 pull_mm = 1;  // != 0, + = clockwise; position + pull_mm within scroll limits
+  // Length let back down in step 3, opposite to pull_mm. 0 = same as pull_mm. The released
+  // position must be within scroll limits too, else ERROR_BAD_ARGS.
+  uint32 release_mm = 2;
+}
+
+// Swing the handle (bench tuning, or drop a held lid after an abort). Idle only; no-op if
+// already there.
+message SetLidHandle {
+  bool out = 1;  // true = out, horizontal under the lid; false = in, pointing straight down
+}
+
+// Stop servo 2 now. Aborts a running lift (servo 1 stops where it is).
+message StopLidHandle {}
+
+enum LidStep {
+  LID_STEP_IDLE = 0;
+  LID_STEP_HOME = 1;        // 0. handle in first (full run against its stop), servo 1 waits
+  LID_STEP_PULL = 2;        // 1. servo 1 pulling
+  LID_STEP_PULL_STOP = 3;
+  LID_STEP_HANDLE_OUT = 4;  // 2.
+  LID_STEP_RETURN = 5;      // 3. servo 1 releasing
+  LID_STEP_RETURN_STOP = 6;
+  LID_STEP_HANDLE_IN = 7;   // 4. lid drops
+}
+
+message LidState {
+  LidStep step = 1;
+  bool handle_out = 2;      // out (horizontal), or running to out
+  bool handle_driven = 3;   // servo 2 running now
+  bool handle_unknown = 4;  // stopped mid-run: position not known (no sensor)
+}
+
+// ---------------------------------------------------------------- fish feeders
+
+// PROFILE_FISH_FEEDER only, else ERROR_UNSUPPORTED. No position sensor: the servo swings a
+// hub between two hard stops and a ratchet advances the carousel exactly one dish per feed,
+// so nothing drifts. Feeders are independent: Feed for an idle feeder is accepted while
+// another one runs, it is queued and starts right after (one servo powered at a time).
+// Accepted immediately; the board notifies a seq=0 Response with Status each time a feeder
+// finishes. ERROR_BUSY only when every feeder asked for is already feeding or queued.
+message Feed {
+  uint32 feeder_id = 1;  // 1-based; 0 = every feeder
+}
+
+// Stop the servos now and drop queued feeders. The carousel may be left between dishes;
+// the next feed lines it up again.
+message StopFeed {}
+
+// Carousel refilled by hand: FeederState.fed back to 0.
+message ResetFeeder {
+  uint32 feeder_id = 1;  // 1-based; 0 = every feeder
+}
+
+message FeederState {
+  uint32 feeder_id = 1;
+  bool feeding = 2;  // its servo is running, or it is queued behind another feeder
+  uint32 fed = 3;    // feeds since the last ResetFeeder, persisted. >= feeder_cells - 1 = empty
+}
+
 // ---------------------------------------------------------------- time + schedules
 
-// Set board clock. App sends on every connect. Board has no battery RTC or Wi-Fi:
-// after a power cut the clock is unset and schedules pause until the next SetTime.
+// Set board clock. App sends on every connect. Board has no battery RTC: after a power cut
+// the clock is unset and schedules pause until the next SetTime, or until the board gets the
+// time over Wi-Fi (DeviceInfo.wifi_time, see SetWifi).
 message SetTime {
   uint64 unix_s = 1;          // UTC seconds
   sint32 utc_offset_min = 2;  // local = UTC + offset, e.g. +600 for AEST. Persisted.
 }
 
-// Action a schedule runs. Must match the profile (relay on power board, press on button profiles).
+// ---------------------------------------------------------------- wifi time
+
+// Only when DeviceInfo.wifi_time. Save a Wi-Fi network in flash (NVS). The board then joins
+// it once, sets its clock from an internet time server (NTP), and turns Wi-Fi off again. It
+// does the same once after every boot, so schedules run again after a power cut with the
+// phone away. If the network or the time server is not reachable it retries every few
+// minutes until it has the time. Local time = network UTC + the utc_offset_min of the last
+// SetTime (persisted). Accepted immediately; Status.wifi follows the attempt, seq=0 notify
+// when it ends. Sent over the unencrypted BLE link, stored unencrypted.
+message SetWifi {
+  string ssid = 1;      // 1..32 bytes. Empty = forget the saved network
+  string password = 2;  // 8..63 bytes, or empty for an open network
+}
+
+enum WifiSync {
+  WIFI_SYNC_OFF = 0;         // no network saved
+  WIFI_SYNC_CONNECTING = 1;  // joining the network / asking the time server
+  WIFI_SYNC_DONE = 2;        // clock set from the network since boot, Wi-Fi off again
+  WIFI_SYNC_FAILED = 3;      // last attempt failed, will retry
+}
+
+// Action a schedule runs. Must match the profile (relay on power board, press on button
+// profiles, feed on fish feeder).
 message RelayAction {
   Channel channel = 1;
   bool power_on = 2;
@@ -153,6 +263,7 @@ message Schedule {
   oneof action {
     RelayAction relay = 5;
     PressButton press = 6;
+    Feed feed = 7;
   }
 }
 
@@ -189,6 +300,13 @@ message Request {
     ScrollTo scroll_to = 12;
     StopScroll stop_scroll = 13;
     ZeroScroll zero_scroll = 14;
+    LiftLid lift_lid = 15;
+    SetLidHandle set_lid_handle = 16;
+    StopLidHandle stop_lid_handle = 17;
+    Feed feed = 18;
+    StopFeed stop_feed = 19;
+    ResetFeeder reset_feeder = 20;
+    SetWifi set_wifi = 21;
   }
 }
 
@@ -205,6 +323,9 @@ message Status {
   uint32 schedule_mask = 5;   // bit (id - 1) set = slot in use
   sint32 utc_offset_min = 6;
   ScrollState scroll = 7;  // PROFILE_SCROLL_SERVO only
+  LidState lid = 8;        // DeviceInfo.lid_lift only
+  repeated FeederState feeders = 9;  // PROFILE_FISH_FEEDER only
+  WifiSync wifi = 10;                // DeviceInfo.wifi_time only
 }
 
 enum ErrorCode {
@@ -212,9 +333,9 @@ enum ErrorCode {
   ERROR_DECODE = 1;
   ERROR_BAD_CHANNEL = 2;
   ERROR_UNKNOWN_REQUEST = 3;
-  ERROR_BAD_BUTTON = 4;    // no such button_id
+  ERROR_BAD_BUTTON = 4;    // no such button_id / feeder_id
   ERROR_BAD_ARGS = 5;      // field out of range
-  ERROR_BUSY = 6;          // button pressing / scroll moving; stop it first
+  ERROR_BUSY = 6;          // button pressing / scroll moving / lid lift / feed running; stop it first
   ERROR_UNSUPPORTED = 7;   // request not available on this profile
   ERROR_BAD_SCHEDULE = 8;  // bad slot id, empty slot, or action wrong for profile
   ERROR_STORAGE = 9;       // flash write failed

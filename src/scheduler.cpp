@@ -10,6 +10,7 @@
 
 #include "button.h"
 #include "clock_sync.h"
+#include "feeder.h"
 #include "power.h"
 #include "relay.h"
 
@@ -49,6 +50,8 @@ bool validEntry(const Entry& e) {
       return e.channel >= 1 && e.channel <= relay::kChannelCount;
     case ActionType::kPress:
       return button::validate(e.buttonId, e.pressCount, e.holdMs, e.gapMs) == button::Result::kOk;
+    case ActionType::kFeed:
+      return feeder::validate(e.buttonId) == feeder::Result::kOk;
     case ActionType::kNone:
       break;
   }
@@ -72,6 +75,9 @@ void run(size_t i, const Entry& e) {
   } else if (e.action == ActionType::kPress) {
     const button::Result r = button::press(e.buttonId, e.pressCount, e.holdMs, e.gapMs);
     if (r != button::Result::kOk) log_w("schedule %u press skipped (%d)", i + 1, static_cast<int>(r));
+  } else if (e.action == ActionType::kFeed) {
+    const feeder::Result r = feeder::feed(e.buttonId);
+    if (r != feeder::Result::kOk) log_w("schedule %u feed skipped (%d)", i + 1, static_cast<int>(r));
   }
 }
 

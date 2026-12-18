@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 860" width="1100" height="860" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <title>Lid lift v2 wiring: ESP32-C3 Super Mini + 2x MG996R</title>
+  <rect width="1100" height="860" fill="#ffffff"/>
+
+  <text x="40" y="30" font-size="20" font-weight="bold">Lid lift v2 — wiring</text>
+  <text x="330" y="30" fill="#555">ESP32-C3 Super Mini · relay-switched 5 V servo rail · servo 1 spool (roll) + servo 2 handle (swing)</text>
+
+  <!-- ===== Wires (drawn first, under boxes) ===== -->
+  <g fill="none" stroke-width="3" stroke-linejoin="round">
+    <!-- +5 V supply (always on) -->
+    <polyline points="240,100 420,100" stroke="#d62728"/>
+    <polyline points="320,100 320,50 660,50 660,100 620,100" stroke="#d62728"/>
+    <polyline points="320,100 320,370 260,370" stroke="#d62728"/>
+    <!-- GND -->
+    <polyline points="240,140 420,140" stroke="#222"/>
+    <polyline points="300,140 300,410 260,410" stroke="#222"/>
+    <polyline points="300,410 300,620 770,620 770,220" stroke="#222"/>
+    <polyline points="770,310 820,310" stroke="#222"/>
+    <polyline points="770,500 820,500" stroke="#222"/>
+    <!-- Switched servo 5 V (relay NO) -->
+    <polyline points="620,150 690,150 690,470" stroke="#8c1c13" stroke-dasharray="0"/>
+    <polyline points="690,280 820,280" stroke="#8c1c13"/>
+    <polyline points="690,470 820,470" stroke="#8c1c13"/>
+    <!-- Relay control GPIO1 -->
+    <polyline points="260,450 360,450 360,180 420,180" stroke="#1f77b4"/>
+    <!-- Servo 1 signal GPIO0 -->
+    <polyline points="260,490 600,490 600,340 820,340" stroke="#ff7f0e"/>
+    <!-- Servo 2 signal GPIO3 -->
+    <polyline points="260,530 820,530" stroke="#e6a800"/>
+  </g>
+
+  <!-- Bulk capacitor across servo rail -->
+  <g stroke="#333" stroke-width="2" fill="none">
+    <line x1="690" y1="220" x2="722" y2="220"/>
+    <line x1="722" y1="206" x2="722" y2="234"/>
+    <path d="M736,206 Q730,220 736,234"/>
+    <line x1="734" y1="220" x2="770" y2="220"/>
+  </g>
+  <text x="712" y="200" font-size="11">+</text>
+  <text x="682" y="262" font-size="11" text-anchor="end">C1 1000 µF ≥10 V</text>
+  <text x="682" y="276" font-size="11" fill="#555" text-anchor="end">close to servos</text>
+
+  <!-- Junction dots -->
+  <g fill="#000">
+    <circle cx="320" cy="100" r="5"/>
+    <circle cx="300" cy="140" r="5"/>
+    <circle cx="300" cy="410" r="5"/>
+    <circle cx="690" cy="220" r="5"/>
+    <circle cx="770" cy="220" r="5"/>
+    <circle cx="690" cy="280" r="5"/>
+    <circle cx="770" cy="310" r="5"/>
+    <circle cx="770" cy="500" r="5"/>
+  </g>
+
+  <!-- Bus labels -->
+  <text x="636" y="140" font-size="11" fill="#8c1c13">servo 5 V</text>
+  <text x="684" y="460" font-size="11" fill="#8c1c13" transform="rotate(-90 684 460)">5 V rail</text>
+  <text x="784" y="460" font-size="11" transform="rotate(-90 784 460)">GND</text>
+  <text x="330" y="44" font-size="11" fill="#d62728">+5 V always on</text>
+  <text x="372" y="300" font-size="11" fill="#1f77b4" transform="rotate(-90 372 300)">relay IN</text>
+  <text x="440" y="484" font-size="11" fill="#ff7f0e">servo 1 signal</text>
+  <text x="440" y="524" font-size="11" fill="#b88600">servo 2 signal</text>
+
+  <!-- ===== Boxes ===== -->
+  <!-- Supply -->
+  <rect x="40" y="60" width="200" height="110" rx="8" fill="#fff4e5" stroke="#333" stroke-width="2"/>
+  <text x="56" y="86" font-weight="bold">5 V supply</text>
+  <text x="56" y="106" font-size="12">battery 5 V rail / UBEC</text>
+  <text x="56" y="124" font-size="12">≥ 5 A peak</text>
+  <text x="56" y="150" font-size="11" fill="#555">(2x MG996R stall ~2.5 A each)</text>
+  <text x="200" y="96" font-size="11" fill="#d62728">+5V</text>
+  <text x="200" y="136" font-size="11">GND</text>
+
+  <!-- Relay -->
+  <rect x="420" y="70" width="200" height="160" rx="8" fill="#eaf2fb" stroke="#333" stroke-width="2"/>
+  <text x="470" y="64" font-weight="bold">Relay module (1 ch)</text>
+  <text x="430" y="104" font-size="12">VCC</text>
+  <text x="430" y="144" font-size="12">GND</text>
+  <text x="430" y="184" font-size="12">IN</text>
+  <text x="576" y="104" font-size="12">COM</text>
+  <text x="584" y="154" font-size="12">NO</text>
+  <text x="584" y="204" font-size="12" fill="#999">NC</text>
+  <text x="470" y="210" font-size="11" fill="#555">active-HIGH</text>
+  <text x="470" y="224" font-size="11" fill="#555">GPIO1 HIGH = COM→NO</text>
+  <text x="628" y="210" font-size="11" fill="#999">n/c</text>
+
+  <!-- ESP32-C3 -->
+  <rect x="40" y="330" width="220" height="230" rx="8" fill="#eef7ee" stroke="#333" stroke-width="2"/>
+  <text x="56" y="356" font-weight="bold">ESP32-C3 Super Mini</text>
+  <text x="196" y="374" font-size="12" text-anchor="end">5V</text>
+  <text x="196" y="414" font-size="12" text-anchor="end">GND</text>
+  <text x="196" y="454" font-size="12" text-anchor="end">GPIO1</text>
+  <text x="196" y="494" font-size="12" text-anchor="end">GPIO0</text>
+  <text x="196" y="534" font-size="12" text-anchor="end">GPIO3</text>
+  <text x="56" y="394" font-size="11" fill="#555">USB-C for flash/console</text>
+  <g font-size="11" fill="#555">
+    <text x="206" y="374">in</text>
+    <text x="206" y="454">relay</text>
+    <text x="206" y="494">srv 1</text>
+    <text x="206" y="534">srv 2</text>
+  </g>
+
+  <!-- Servo 1 -->
+  <rect x="820" y="250" width="250" height="120" rx="8" fill="#fdecea" stroke="#333" stroke-width="2"/>
+  <text x="836" y="242" font-weight="bold">Servo 1 — spool (roll)</text>
+  <text x="900" y="284" font-size="12">red  V+</text>
+  <text x="900" y="314" font-size="12">brown  GND</text>
+  <text x="900" y="344" font-size="12">orange  SIG</text>
+  <text x="836" y="364" font-size="11" fill="#555">MG996R 360° continuous · same as v1</text>
+
+  <!-- Servo 2 -->
+  <rect x="820" y="440" width="250" height="120" rx="8" fill="#fdf6e3" stroke="#333" stroke-width="2"/>
+  <text x="836" y="432" font-weight="bold">Servo 2 — handle (swing)</text>
+  <text x="900" y="474" font-size="12">red  V+</text>
+  <text x="900" y="504" font-size="12">brown  GND</text>
+  <text x="900" y="534" font-size="12">orange  SIG</text>
+  <text x="836" y="554" font-size="11" fill="#555">MG996R 360° continuous · timed 90° swing</text>
+
+  <!-- ===== Pin table ===== -->
+  <g font-size="12">
+    <text x="40" y="668" font-weight="bold" font-size="14">Connections</text>
+    <text x="40" y="690">Supply +5V → relay VCC, relay COM, Super Mini 5V</text>
+    <text x="40" y="708">Relay NO → servo 5 V rail → servo 1 red, servo 2 red (C1 + to rail)</text>
+    <text x="40" y="726">GPIO1 → relay IN (servo power, HIGH = on)</text>
+    <text x="40" y="744">GPIO0 → servo 1 orange (50 Hz, 1500 µs stop)</text>
+    <text x="40" y="762">GPIO3 → servo 2 orange (50 Hz, 1000 µs / 2000 µs run, no pulse = stop)</text>
+    <text x="40" y="780">All GND common: supply, relay, Super Mini, both servos, C1 −</text>
+  </g>
+  <g font-size="12">
+    <text x="560" y="668" font-weight="bold" font-size="14">Notes</text>
+    <text x="560" y="690">Never power servos from the Super Mini 5V pin or 3V3.</text>
+    <text x="560" y="708">Only one servo moves at a time, but the other holds load:</text>
+    <text x="560" y="726">  size the rail for ~5 A peak, short thick wires (≥ 20 AWG).</text>
+    <text x="560" y="744">Avoid GPIO2/8/9 (strapping). GPIO3 is free on this profile.</text>
+    <text x="560" y="762">3.3 V signal drives MG996R fine; optional 220 Ω in series.</text>
+    <text x="560" y="780">Firmware env: c3_lid_lift_v2 (LID_LIFT_V2=1).</text>
+  </g>
+
+  <!-- ===== Sequence strip ===== -->
+  <g font-size="12">
+    <rect x="40" y="800" width="1030" height="44" rx="6" fill="#f5f5f5" stroke="#ccc"/>
+    <text x="54" y="827"><tspan font-weight="bold">Lift cycle:</tspan>  1. servo 1 pulls N mm, stop  →  2. servo 2 swings handle out (holds lid), stop  →  3. servo 1 releases M mm, stop  →  4. servo 2 swings in, lid drops, position = 0</text>
+  </g>
+</svg>

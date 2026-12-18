@@ -9,6 +9,7 @@
 #define PROFILE_BUTTON_TESTER 2     // 1 servo button, manual press tests
 #define PROFILE_SCHEDULED_BUTTON 3  // 1 servo button + press schedules
 #define PROFILE_SCROLL_SERVO 4      // 1 continuous servo winding a string spool
+#define PROFILE_FISH_FEEDER 5       // 2 continuous servos, one food carousel each + feed schedules
 
 #ifndef DEVICE_PROFILE
 #define DEVICE_PROFILE PROFILE_POWER_BOARD
@@ -42,15 +43,36 @@ constexpr size_t kRelayCount = 0;
 constexpr size_t kButtonCount = 0;
 constexpr size_t kMaxSchedules = 0;
 constexpr const char* kDefaultName = "ScrollServo";
+#elif DEVICE_PROFILE == PROFILE_FISH_FEEDER
+constexpr size_t kRelayCount = 0;
+constexpr size_t kButtonCount = 0;
+constexpr size_t kMaxSchedules = 8;
+constexpr const char* kDefaultName = "FishFeeding";
 #else
 #error "Unknown DEVICE_PROFILE"
 #endif
 
+// Fish feeders: carousels driven by one continuous servo each. Dishes per carousel.
+#if DEVICE_PROFILE == PROFILE_FISH_FEEDER
+constexpr size_t kFeederCount = 2;
+#else
+constexpr size_t kFeederCount = 0;
+#endif
+constexpr uint32_t kFeederCells = 8;
+
+// Wi-Fi time: join a saved network once per boot, set the clock from NTP, Wi-Fi off again.
+// Per env (-DWIFI_TIME=1): pulls in the Wi-Fi stack, mains devices only.
+#ifndef WIFI_TIME
+#define WIFI_TIME 0
+#endif
+constexpr bool kWifiTime = WIFI_TIME;
+
 // ---- Battery mode (deep sleep between short advertising windows) ----
 // Default: on for servo devices (battery), off for the relay board (mains, coils draw
-// ~70 mA each so battery is not viable anyway). Override with -DLOW_POWER=0/1.
+// ~70 mA each so battery is not viable anyway) and the fish feeder (USB). Override with
+// -DLOW_POWER=0/1.
 #ifndef LOW_POWER
-#define LOW_POWER (DEVICE_PROFILE != PROFILE_POWER_BOARD)
+#define LOW_POWER (DEVICE_PROFILE != PROFILE_POWER_BOARD && DEVICE_PROFILE != PROFILE_FISH_FEEDER)
 #endif
 #ifndef SLEEP_INTERVAL_S
 #define SLEEP_INTERVAL_S 60  // max deep sleep between advertising windows
@@ -80,6 +102,8 @@ constexpr uint32_t kIdleDisconnectS = IDLE_DISCONNECT_S;
 constexpr uint32_t kScheduleLeadS = SCHEDULE_LEAD_S;
 
 static_assert(kSleepIntervalS > kScheduleLeadS, "sleep interval must exceed schedule lead");
+
+static_assert(!(kWifiTime && kLowPower), "Wi-Fi time is for always-on devices");
 
 static_assert(kMaxSchedules <= 32, "Status.schedule_mask is 32 bits");
 

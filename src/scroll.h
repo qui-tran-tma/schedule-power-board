@@ -24,6 +24,12 @@ void begin();
 void prepareSleep();
 // Keep servo 5 V on between moves (call with BLE connected state). Off again when false.
 void keepPowered(bool on);
+// Between moves send the stop pulse instead of no pulses, so the servo stays driven (lid
+// lift: string holds the lid while the handle swings). Off = no pulses (default).
+void setHold(bool on);
+// Keep the servo 5 V rail on (no pulses to this servo) for another servo sharing it.
+// Returns ms to wait before that servo responds (rail was off), else 0.
+uint32_t holdRail(bool on);
 bool supported();
 int32_t minMm();
 int32_t maxMm();

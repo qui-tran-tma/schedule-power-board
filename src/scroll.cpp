@@ -94,6 +94,8 @@ constexpr bool kHasPowerPin = pins::kScrollPower >= 0;
 
 bool g_powered = false;   // servo 5 V currently on
 bool g_keepPower = false; // app connected: keep servo powered between moves
+bool g_hold = false;      // idle = stop pulse, not no pulses (lid lift sequence running)
+bool g_railHold = false;  // keep the 5 V rail on for another servo on it (lid lift handle)
 
 void servoPower(bool on) {
   g_powered = on;
@@ -103,9 +105,15 @@ void servoPower(bool on) {
 
 // No pulses: most analog continuous servos stop dead and draw idle current only.
 // With a power switch the servo is cut completely, unless the app is connected.
+// With hold on, keep sending the stop pulse and keep power: servo stays driven at rest.
 void idleOutput() {
+  if (g_hold) {
+    writeUs(SCROLL_STOP_US);
+    servoPower(true);
+    return;
+  }
   ledcWrite(kChannel, 0);
-  servoPower(g_keepPower);
+  servoPower(g_keepPower || g_railHold);
 }
 
 // Caller holds the lock.
@@ -197,6 +205,23 @@ void keepPowered(bool on) {
   g_keepPower = on;
   if (g_dir == 0) servoPower(on);  // a running move keeps power until it ends
   log_i("scroll servo power %s", on ? "held on (connected)" : "released");
+}
+
+uint32_t holdRail(bool on) {
+  if (!kSupported) return 0;
+  Guard guard;
+  const bool wasOff = !g_powered;
+  g_railHold = on;
+  if (g_dir == 0) idleOutput();
+  return on && wasOff && kHasPowerPin ? SCROLL_POWER_SETTLE_MS : 0;
+}
+
+void setHold(bool on) {
+  if (!kSupported) return;
+  Guard guard;
+  if (g_hold == on) return;
+  g_hold = on;
+  if (g_dir == 0) idleOutput();
 }
 
 bool supported() { return kSupported; }

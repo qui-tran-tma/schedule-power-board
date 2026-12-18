@@ -5,16 +5,23 @@
 #include "clock_sync.h"
 #include "config.h"
 #include "console.h"
+#include "feeder.h"
+#include "lidlift.h"
 #include "pins.h"
 #include "power.h"
 #include "relay.h"
 #include "scheduler.h"
 #include "scroll.h"
+#include "wifi_time.h"
 
 void setup() {
   // Relays first: get coils into a known (de-energised) state before anything else.
   relay::begin();
+  // Handle servo signal LOW before scroll::begin() touches the servo 5 V rail: a floating
+  // signal makes the MG996R twitch when the rail comes on.
+  lidlift::begin();  // lid lift v2 handle servo, signal LOW, no pulses until a lift
   button::begin();  // servos to released position
+  feeder::begin();  // fish feeder servo signals LOW, no pulses until a feed
   scroll::begin();  // scroll servo stopped, position from NVS
 
   Serial.begin(115200);
@@ -26,6 +33,7 @@ void setup() {
   power::begin();  // releases pin holds from deep sleep
 
   clock_sync::begin();
+  wifi_time::begin();  // saved network: one NTP sync after boot, then Wi-Fi off
   scheduler::begin();
   ble_service::begin();
   console::begin();
@@ -60,9 +68,16 @@ void loop() {
   bool changed = console::tick();
   // Button pushers: drive servos, tell the app when a press sequence ends.
   changed |= button::tick();
+  // Lid lift v2: pull, handle out, release, handle in, position 0 (drives scroll + handle servos).
+  // Before scroll::tick(): that one saves the new position before power::tick() may sleep.
+  changed |= lidlift::tick();
   // Scroll servo: stop at target, tell the app when a move ends.
   changed |= scroll::tick();
+  // Fish feeders: back + forward stroke per feeder, tell the app when a feed ends.
+  changed |= feeder::tick();
   // Schedules: fire due entries (needs the app to have set the clock since boot).
+  // Wi-Fi time: join, NTP, off. Before the scheduler so a fresh clock is used at once.
+  changed |= wifi_time::tick();
   changed |= scheduler::tick();
   relay::tick();
   if (changed) ble_service::notifyStatus();
@@ -73,7 +88,7 @@ void loop() {
   static bool led = false;
   const uint32_t now = millis();
   const bool connected = ble_service::isConnected();
-  scroll::keepPowered(connected);  // servo powered for the whole app session
+  scroll::keepPowered(connected);  // servo powered for the whole app session (lid lift holds its own)
   if (connected) {
     digitalWrite(pins::kStatusLed, LOW);
   } else if (config::kLowPower) {
@@ -87,7 +102,7 @@ void loop() {
   // Battery mode: deep sleep when nothing needs the board awake. Does not return if it sleeps.
   bool pressing = false;
   for (size_t id = 1; id <= button::count(); ++id) pressing |= button::isPressing(id);
-  power::tick(connected || pressing || scroll::isMoving());
+  power::tick(connected || pressing || scroll::isMoving() || lidlift::isRunning() || feeder::isBusy());
 
   delay(20);
 }

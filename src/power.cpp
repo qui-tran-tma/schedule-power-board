@@ -8,6 +8,8 @@
 
 #include "button.h"
 #include "config.h"
+#include "feeder.h"
+#include "lidlift.h"
 #include "pins.h"
 #include "relay.h"
 #include "scheduler.h"
@@ -26,6 +28,8 @@ void deepSleep(uint64_t seconds) {
   relay::prepareSleep();
   button::prepareSleep();
   scroll::prepareSleep();
+  lidlift::prepareSleep();
+  feeder::prepareSleep();
   digitalWrite(pins::kStatusLed, HIGH);  // LED off, latched
   gpio_hold_en(static_cast<gpio_num_t>(pins::kStatusLed));
   gpio_deep_sleep_hold_en();

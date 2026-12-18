@@ -12,7 +12,7 @@ namespace scheduler {
 constexpr size_t kMaxSchedules = config::kMaxSchedules;
 constexpr uint8_t kAllDays = 0x7F;  // bit 0 = Monday ... bit 6 = Sunday
 
-enum class ActionType : uint8_t { kNone, kRelay, kPress };
+enum class ActionType : uint8_t { kNone, kRelay, kPress, kFeed };
 
 struct Entry {
   bool enabled = false;
@@ -22,7 +22,7 @@ struct Entry {
   // kRelay
   uint8_t channel = 0;
   bool powerOn = false;
-  // kPress
+  // kPress: button id. kFeed: feeder id, 0 = all (same field: Slot layout in NVS unchanged)
   uint8_t buttonId = 0;
   uint8_t pressCount = 0;
   uint16_t holdMs = 0;
